@@ -1,70 +1,67 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:movies_app/app/app_routes.dart';
+import 'package:movies_app/features/favorites/cubits/fav_cubit.dart';
+import 'package:movies_app/features/main_layer/profile/cubit/profile_cubit.dart';
 
-// 🧩 Features Imports
-// Auth Feature Example
-// import 'features/auth/cubit/auth_cubit.dart';
-// import 'features/auth/data/auth_repo.dart';
-// import 'features/auth/data/auth_service.dart';
+// ======== Feature import (from home-feature) ========
+import 'package:movies_app/features/main_layer/home/screens/home_screen.dart'; 
 
-// 🎨 App Theme
-import 'common/theme/app_theme.dart';
+// ======== Profile imports (from feature/profile) ========
+import 'package:movies_app/features/main_layer/profile/view/screens/profile.dart';
 
-// 🧭 Screens / Routing
-// import 'features/auth/views/sign_in_screen.dart';
-// import 'features/splash/view/splash_screen.dart';
+// ======== Shared / Theme ========
+import 'package:movies_app/common/theme/app_theme.dart';
 
-void main() {
+// ======== Auth + Onboarding imports (from dev) ========
+import 'package:movies_app/features/auth/view/login/login_screen.dart';
+import 'package:movies_app/features/onboarding/view/get_started_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'common/service_locator/service_locator.dart';
+import 'features/auth/cubit/auth_cubit.dart';
+
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // initialize repositories / services for each feature
-  // final authService = AuthService();
-  // final authRepo = AuthRepo(authService);
+  SharedPreferences prefs = await SharedPreferences.getInstance();
+  bool seenOnboarding = prefs.getBool('seenOnboarding') ?? false;
+  bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
 
+  // === Run the app with providers ===
   runApp(
-    //  MultiRepositoryProvider contains all repositories
-    MultiRepositoryProvider(
+    MultiBlocProvider(
       providers: [
-        // RepositoryProvider<AuthRepo>.value(value: authRepo),
-        // RepositoryProvider<MoviesRepo>.value(value: moviesRepo),
-        // RepositoryProvider<FavoritesRepo>.value(value: favoritesRepo),
+        BlocProvider<AuthCubit>(create: (_) => AuthCubit(ServiceLocator.authRepo)),
+        BlocProvider<ProfileCubit>(create: (_) => ProfileCubit(profileRepo:ServiceLocator.profileRepo,)),
+        BlocProvider<FavCubit>(create: (_) => FavCubit(favRepo:ServiceLocator.favRepo,)),
       ],
-      child: MultiBlocProvider(
-        providers: [
-          // BlocProvider<AuthCubit>(
-          //   create: (context) => AuthCubit(authRepo),
-          // ),
-          // BlocProvider<MoviesCubit>(
-          //   create: (context) => MoviesCubit(moviesRepo),
-          // ),
-        ],
-        child: const MyApp(),
-      ),
+      child: MyApp(seenOnboarding: seenOnboarding,isLoggedIn: isLoggedIn,),
     ),
   );
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, required this.seenOnboarding, required this.isLoggedIn});
+  final bool seenOnboarding;
+  final bool isLoggedIn;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      theme: AppTheme.themeData,
       debugShowCheckedModeBanner: false,
 
-      // to add a route add it in the AppRoutes class
+      // تطبيق الثيم الداكن الذي كان موجوداً في home-feature
+      theme: ThemeData.dark(),
+
+      // === Keep AppRoutes from dev branch ===
       routes: AppRoutes.appRoutes,
 
-      home: const Scaffold(
-        body: Center(
-          child: Text(
-            '🎬 Movies App Base Project\n(Ready for feature integration)',
-            textAlign: TextAlign.center,
-          ),
-        ),
-      ),
+      // === dev branch logic for onboarding and initial route ===
+      initialRoute:
+      isLoggedIn?
+      ProfileTab.routeName:
+          seenOnboarding ? LoginScreen.routeName : GetStartedScreen.routeName,
+          
     );
   }
 }
